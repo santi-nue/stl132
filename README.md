@@ -1,3 +1,80 @@
+Example create pdf:    paste this:
+
+```python
+
+import re
+import os
+from pathlib import Path
+
+from jnius import autoclass
+from PIL import Image
+
+# Get Android's Download folder
+Environment = autoclass("android.os.Environment")
+
+pictures_dir = Environment.getExternalStoragePublicDirectory(
+    Environment.DIRECTORY_DOWNLOADS
+)
+
+INPUT_DIR = os.path.join(
+    pictures_dir.getAbsolutePath(),
+    "Screenshots"
+)
+
+OUTPUT_DIR = Path(pictures_dir.getAbsolutePath()) / "output"
+os.makedirs(OUTPUT_DIR, exist_ok=True)
+
+OUTPUT_PDF = OUTPUT_DIR / "screenshots.pdf"
+
+# Matches the HHMMSS part, e.g. 084159
+TIME_PATTERN = re.compile(r"_(\d{6})_")
+
+IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
+
+
+# Collect numbered PNG files (e.g. 1.png, 2.png, screenshot_3.png)
+png_files = []
+
+for path in Path(INPUT_DIR).iterdir():
+    if not path.is_file():
+        continue
+
+    match = re.search(r"(\d+)\.png$", path.name, re.IGNORECASE)
+    if match:
+        png_files.append((int(match.group(1)), path))
+
+# Sort numerically: 1, 2, 3, ... 10, 11, ...
+png_files.sort(key=lambda item: item[0])
+
+if not png_files:
+    raise FileNotFoundError(f"No numbered PNG files found in {INPUT_DIR}")
+
+# Convert all images to RGB because PDF does not support RGBA/transparency
+images = []
+
+for _, png_path in png_files:
+    with Image.open(png_path) as img:
+        images.append(img.convert("RGB"))
+
+# Save the first image as page 1, then append the rest as additional pages
+first_image = images[0]
+remaining_images = images[1:]
+
+first_image.save(
+    OUTPUT_PDF,
+    "PDF",
+    resolution=100.0,
+    save_all=True,
+    append_images=remaining_images,
+)
+
+# Release image resources
+for img in images:
+    img.close()
+
+print(f"Created PDF with {len(png_files)} pages: {OUTPUT_PDF}")
+
+```
 
 Example create pdf:    paste this:
 
